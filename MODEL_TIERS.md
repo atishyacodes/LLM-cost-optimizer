@@ -17,29 +17,29 @@ The tiers are deliberately broad. Provider marketing descriptions help identify 
 
 ## Current catalogue placements
 
-| Provider | Model ID in Meterline | Tier | Provisional rationale / caveat |
+| Provider | Model ID in Meterline | Provider API ID | Tier | Provisional rationale / caveat |
 |---|---|---:|---|
-| Anthropic | `anthropic-fable-5-2` | 1 | Positioned as demanding reasoning and long-horizon agentic work. |
-| Anthropic | `anthropic-opus-5-5` | 1 | Positioned for long-running agentic coding and knowledge work. |
-| Anthropic | `anthropic-sonnet-5-5` | 2 | Strong coding/general-purpose option; retain a quality gate for harder work. |
-| Anthropic | `anthropic-haiku-5-5` | 3 | Fast, cost-efficient option; evaluate on narrow tasks before routing. |
-| OpenAI | `openai-gpt-6-3-astra` | 1 | Intended flagship placement; **model ID and pricing need correction/verification** against the current API catalogue. |
-| OpenAI | `openai-gpt-6-2-sol` | 2 | Intended general-purpose placement; **model ID and pricing need correction/verification**. |
-| OpenAI | `openai-gpt-6-1-terra` | 2 | Intended general-purpose placement; **model ID and pricing need correction/verification**. |
-| OpenAI | `openai-gpt-6-luna` | 3 | Intended lightweight placement; **model ID and pricing need correction/verification**. |
-| Google | `google-gemini-4-carbon` | 1 | Intended flagship placement; verify the exact API model ID and availability on the selected Google platform. |
-| Google | `google-gemini-4-neon` | 2 | Intended middle-tier placement; verify exact API model ID and official SKU. |
-| Google | `google-gemini-helium` | 2 | Intended middle-tier placement; verify exact API model ID and official SKU. |
-| Google | `google-gemini-3-5-flash-lite` | 3 | Efficient model family; suitable candidate for high-volume narrow tasks after evaluation. |
-| Google | `google-gemini-2-5-flash-lite` | 3 | Efficient/legacy candidate; confirm current availability before recommending. |
-| Mistral | `mistral-large-4` | 2 | Generalist open-weight model with reasoning, coding, tool use and agentic positioning; tier is a conservative routing policy, not a benchmark conclusion. |
-| Mistral | `mistral-small-4` | 3 | Lower-cost generalist; evaluate quality on the target task. |
-| Mistral | `mistral-5-flash` | 3 | Cost-sensitive model, but release notes describe agentic and coding workloads; test before making it a default for those tasks. |
-| Mistral | `mistral-5-nano` | 3 | Explicitly positioned for high-volume, latency- and cost-sensitive reasoning/agentic workloads. |
-| DeepSeek | `deepseek-v4-pro` | 2 | Strong general/reasoning candidate; exact benchmark position is not established here. |
-| DeepSeek | `deepseek-flash` | 3 | Lower-cost Flash option; confirm quality for the specific task. |
-| Groq | `groq-gpt-oss-120b` | 2 | Higher-capacity open-weight option with tool use and reasoning; provider-hosted performance is not a direct quality tier. |
-| Groq | `groq-gpt-oss-20b` | 3 | Compact, cost-efficient open-weight option; validate task quality. |
+| Anthropic | `anthropic-fable-5-2` | `claude-fable-5-2` | 1 | Positioned as demanding reasoning and long-horizon agentic work. |
+| Anthropic | `anthropic-opus-5-6` | `claude-opus-5-6` | 1 | Positioned for long-running agentic coding and knowledge work. |
+| Anthropic | `anthropic-sonnet-5-6` | `claude-sonnet-5-6` | 2 | Strong coding/general-purpose option; retain a quality gate for harder work. |
+| Anthropic | `anthropic-haiku-5-5` | `claude-haiku-5-5` | 3 | Fast, cost-efficient option; evaluate on narrow tasks before routing. |
+| OpenAI | `openai-gpt-6-3-astra` | `gpt-6.3-astra` | 1 | Intended flagship placement; Model ID and standard pricing have been reconciled to the API catalogue; Long-context and non-standard service modes are separately documented. |
+| OpenAI | `openai-gpt-6-2-sol` | `gpt-6.2-sol` | 2 | Intended general-purpose placement; Model ID and standard pricing have been reconciled; Long-context and non-standard service modes are separately documented. |
+| OpenAI | `openai-gpt-6-1-terra` | `gpt-6.1-terra` | 2 | Intended general-purpose placement; Model ID and standard pricing have been reconciled; Long-context and non-standard service modes are separately documented. |
+| OpenAI | `openai-gpt-6-luna` | `gpt-6-luna` | 3 | Intended lightweight placement; Model ID and standard pricing have been reconciled; Long-context and non-standard service modes are separately documented. |
+| Google | `google-gemini-4-carbon` | `gemini-4-carbon` | 1 | Intended flagship placement; provider API ID is now recorded; availability and prices are specific to the Gemini Developer API, not Vertex AI. |
+| Google | `google-gemini-4-neon` | `gemini-4-neon` | 2 | Intended middle-tier placement; provider API ID is now recorded for the Gemini Developer API. |
+| Google | `google-gemini-helium` | `gemini-helium` | 2 | Intended middle-tier placement; provider API ID is now recorded for the Gemini Developer API. |
+| Google | `google-gemini-3-5-flash-lite` | `gemini-3.5-flash-lite` | 3 | Efficient model family; suitable candidate for high-volume narrow tasks after evaluation. |
+| Google | `google-gemini-2-5-flash-lite` | `gemini-2.5-flash-lite` | 3 | Efficient/legacy candidate; verify current availability before recommending; this entry is an older generation. |
+| Mistral | `mistral-large-4` | `mistral-large-4-0` | 2 | Generalist open-weight model with reasoning, coding, tool use and agentic positioning; tier is a conservative routing policy, not a benchmark conclusion. |
+| Mistral | `mistral-small-4` | `mistral-small-4-0-26-03` | 3 | Lower-cost generalist; evaluate quality on the target task. |
+| Mistral | `mistral-5-flash` | `mistral-5-flash` | 3 | Cost-sensitive model, but release notes describe agentic and coding workloads; test before making it a default for those tasks. |
+| Mistral | `mistral-5-nano` | `mistral-5-nano` | 3 | Explicitly positioned for high-volume, latency- and cost-sensitive reasoning/agentic workloads. |
+| DeepSeek | `deepseek-v4-pro` | `deepseek-v4-pro` | 2 | Strong general/reasoning candidate; exact benchmark position is not established here. |
+| DeepSeek | `deepseek-flash` | `deepseek-flash` | 3 | Lower-cost Flash option; confirm quality for the specific task. |
+| Groq | `groq-gpt-oss-120b` | `openai/gpt-oss-120b` | 2 | Higher-capacity open-weight option with tool use and reasoning; provider-hosted performance is not a direct quality tier. |
+| Groq | `groq-gpt-oss-20b` | `openai/gpt-oss-20b` | 3 | Compact, cost-efficient open-weight option; validate task quality. |
 
 ## Task-level quality guardrails
 
