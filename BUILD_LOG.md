@@ -1,5 +1,5 @@
 ## Day 1 — 2026-12-21
-**Hours worked:** X
+**Hours worked:** 3
 **Shipped today:** Next.js app, CI for lint, type-check and tests. Messaged people for interviews.
 **Learned:** CI only runs workflows in .github/workflows at the repo root. node_modules must be ignored by Git.
 **Stuck on:** Created the app in a subfolder and committed node_modules; fixed both in a follow-up commit.
@@ -7,7 +7,7 @@
 
 ## Day 2 — 2026-12-22
 
-**Hours worked:** X
+**Hours worked:** 2
 
 **Shipped today:** Multi-provider pricing catalogue, LLM cost calculation engine, caching and batch optimisation logic, multi-workload dashboard, and benchmark-aware model quality validation. Deployed the updated application to Vercel with continuous integration enabled. Pushed the implementation to GitHub.
 
