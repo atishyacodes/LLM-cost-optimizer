@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { calculateWorkload } from "@/lib/engine";
 import type { TaskType, QualityRequirement, WorkloadLine } from "@/lib/engine";
 import { MODELS, getModel } from "@/lib/pricing/models";
@@ -45,8 +45,20 @@ function percent(value: number): string {
   return `${Math.round(value * 100)}%`;
 }
 
+const STORAGE_KEY = "meterline.workloads.v1";
+
+interface SavedWorkspace {
+  lines: WorkloadLine[];
+  selectedLineId: string;
+  savedAt: string;
+}
+
 export default function Home() {
   const [lines, setLines] = useState<WorkloadLine[]>([initialLine]);
+  const [workspaceLoaded, setWorkspaceLoaded] = useState(false);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [settingsForLineId, setSettingsForLineId] = useState<string | null>(null);
+  const [view, setView] = useState<"workspace" | "results">("workspace");
   const [selectedLineId, setSelectedLineId] = useState(initialLine.id);
   const line = lines.find((item) => item.id === selectedLineId) ?? lines[0];
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -59,6 +71,47 @@ export default function Home() {
   const [useRoutingOverride, setUseRoutingOverride] = useState(false);
   const [committedDiscount, setCommittedDiscount] = useState(0);
   const [showCommitted, setShowCommitted] = useState(false);
+
+  // Restore the complete workload snapshot once on the client. The storage
+  // read is guarded so private browsing / disabled storage never breaks the app.
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as Partial<SavedWorkspace>;
+        if (Array.isArray(saved.lines) && saved.lines.length > 0) {
+          const validLines = saved.lines.filter((item) => item && typeof item.id === "string" &&
+            typeof item.modelId === "string" && MODELS.some((model) => model.id === item.modelId));
+          if (validLines.length > 0) {
+            setLines(validLines);
+            setSelectedLineId(validLines.some((item) => item.id === saved.selectedLineId) ? saved.selectedLineId! : validLines[0].id);
+            setSavedAt(typeof saved.savedAt === "string" ? saved.savedAt : null);
+          }
+        }
+      }
+    } catch {
+      // Ignore malformed or unavailable browser storage and keep the default.
+    } finally {
+      setWorkspaceLoaded(true);
+    }
+  }, []);
+
+  // Restore advanced controls from the selected workload's persisted settings.
+  useEffect(() => {
+    if (!workspaceLoaded) return;
+    const selected = lines.find((item) => item.id === selectedLineId);
+    if (!selected) return;
+    setCacheMode(selected.cacheMode ?? "implicit");
+    setCacheInstances(selected.explicitCache?.instancesPerMonth ?? 3);
+    setRetentionHours(selected.explicitCache?.retentionHours ?? 6);
+    setUseObservedCacheRate(typeof selected.cacheHitRate === "number");
+    setCacheHitRate(Math.round((selected.cacheHitRate ?? 0.9) * 100));
+    setUseRoutingOverride(typeof selected.routableShare === "number");
+    setRoutingShare(Math.round((selected.routableShare ?? 0.4) * 100));
+    setShowCommitted(typeof selected.committedDiscount === "number");
+    setCommittedDiscount(Math.round((selected.committedDiscount ?? 0) * 100));
+    setSettingsForLineId(selectedLineId);
+  }, [workspaceLoaded, selectedLineId]);
 
   const effectiveLine = useMemo<WorkloadLine>(() => ({
     ...line,
@@ -75,6 +128,21 @@ export default function Home() {
     () => lines.map((item) => item.id === line.id ? effectiveLine : item),
     [lines, line.id, effectiveLine],
   );
+
+  // Persist effective settings, not just the basic form fields. This includes
+  // explicit cache lifecycle, observed hit rate, routing override and discount.
+  useEffect(() => {
+    if (!workspaceLoaded || settingsForLineId !== selectedLineId) return;
+    try {
+      const timestamp = new Date().toISOString();
+      const snapshot: SavedWorkspace = { lines: effectiveLines, selectedLineId, savedAt: timestamp };
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+      setSavedAt(timestamp);
+    } catch {
+      // Storage may be full or disabled; calculations remain available in memory.
+    }
+  }, [workspaceLoaded, effectiveLines, selectedLineId, settingsForLineId]);
+
 
   const calculation = useMemo(() => {
     try {
@@ -134,6 +202,7 @@ export default function Home() {
         </a>
         <div className="topbar-right">
           <span className="live-dot" /> Local estimate
+          <span className="save-status" aria-live="polite">{workspaceLoaded ? (savedAt ? "Saved in this browser" : "Not saved") : "Restoring…"}</span>
           <span className="avatar">A</span>
         </div>
       </header>
@@ -148,6 +217,12 @@ export default function Home() {
           <div className="snapshot-pill"><span className="snapshot-dot" /> Pricing snapshot · 22 Dec 2026</div>
         </div>
 
+        <nav className="view-switch" aria-label="Workspace views">
+          <button type="button" className={view === "workspace" ? "active" : ""} onClick={() => setView("workspace")}>Workload form</button>
+          <button type="button" className={view === "results" ? "active" : ""} onClick={() => setView("results")}>Results & savings</button>
+        </nav>
+
+        {view === "workspace" && <>
         <section className="metric-grid" aria-label="Cost summary">
           <article className="metric-card metric-primary">
             <div className="metric-label">ESTIMATED MONTHLY SAVINGS <span className="info-mark" title="Scenario estimate, not a measured billing result">i</span></div>
@@ -339,6 +414,44 @@ export default function Home() {
           <div className="warnings-heading"><div><div className="eyebrow">03 / ASSUMPTIONS</div><h2>What to validate</h2></div><span className="warning-count">{result.lines.reduce((count, item) => count + item.warnings.length, 0)} NOTES</span></div>
           <p className="panel-description">These notes affect how confidently you can interpret the savings estimate. They are not necessarily errors.</p>
           <div className="warning-list">{result.lines.flatMap((item, lineIndex) => item.warnings.map((warning, index) => <div className="warning-item" key={`${item.lineId}-${index}-${warning}`}><span className="warning-icon">!</span><span><strong>Workload {lineIndex + 1}:</strong> {warning}</span></div>))}</div>
+        </section>}
+
+        </>}
+
+        {view === "results" && <section className="results-page">
+          <div className="results-page-heading"><div><div className="eyebrow">03 / RESULTS</div><h2>Savings breakdown</h2><p className="subtitle">A transparent view of estimated spend and each optimisation lever across your workloads.</p></div><span className="status-pill"><span /> SCENARIO ESTIMATE</span></div>
+          {result && <>
+            <div className="results-summary-grid">
+              <article className="metric-card"><div className="metric-label">CURRENT MONTHLY SPEND</div><div className="metric-value">{money(result.stages.baseline)}</div></article>
+              <article className="metric-card"><div className="metric-label">OPTIMISED MONTHLY SPEND</div><div className="metric-value">{money(result.stages.afterCommitted)}</div></article>
+              <article className="metric-card metric-primary"><div className="metric-label">POTENTIAL MONTHLY SAVINGS</div><div className="metric-value">{money(result.monthlySavings)}</div></article>
+              <article className="metric-card"><div className="metric-label">PROJECTED ANNUAL SAVINGS</div><div className="metric-value">{money(result.annualSavings)}</div></article>
+            </div>
+            <section className="panel chart-panel">
+              <div className="panel-heading"><div><div className="eyebrow">COST COMPARISON</div><h2>Before vs. after optimisation</h2></div><span className="muted">USD / month</span></div>
+              <div className="comparison-chart">
+                <div className="chart-row"><span>Current spend</span><div className="chart-track"><div className="chart-bar chart-baseline" style={{ width: `${result.stages.baseline > 0 ? 100 : 0}%` }} /></div><strong>{money(result.stages.baseline)}</strong></div>
+                <div className="chart-row"><span>Optimised spend</span><div className="chart-track"><div className="chart-bar chart-optimised" style={{ width: `${result.stages.baseline > 0 ? Math.max(0, Math.min(100, result.stages.afterCommitted / result.stages.baseline * 100)) : 0}%` }} /></div><strong>{money(result.stages.afterCommitted)}</strong></div>
+              </div>
+              <div className="chart-legend"><span><i className="legend-baseline" /> Current</span><span><i className="legend-optimised" /> Optimised</span></div>
+            </section>
+            <section className="panel chart-panel">
+              <div className="panel-heading"><div><div className="eyebrow">SAVINGS CONTRIBUTION</div><h2>Where savings come from</h2></div><span className="muted">Monthly</span></div>
+              <div className="lever-chart-list">
+                {([
+                  ["Model selection", result.savings.downgrade],
+                  ["Intelligent routing", result.savings.routing],
+                  ["Prompt caching", result.savings.caching],
+                  ["Batch processing", result.savings.batch],
+                  ["Committed discount", result.savings.committed],
+                ] as const).map(([label, amount]) => <div className="lever-chart-row" key={label}><div className="lever-chart-meta"><span>{label}</span><strong>{money(amount)}</strong></div><div className="chart-track"><div className="chart-bar chart-optimised" style={{ width: `${result.monthlySavings > 0 ? Math.max(0, Math.min(100, amount / result.monthlySavings * 100)) : 0}%` }} /></div></div>)}
+              </div>
+              <p className="chart-note">Contributions are applied in sequence by the cost engine and sum to the estimated monthly savings. Zero-value levers are shown for transparency.</p>
+            </section>
+            <section className="panel workload-results-panel"><div className="panel-heading"><div><div className="eyebrow">WORKLOAD DETAIL</div><h2>Per-workload results</h2></div><span className="muted">{result.lines.length} workloads</span></div>
+              {result.lines.map((item, index) => <article className="workload-result-row" key={item.lineId}><div><strong>Workload {index + 1}</strong><span>{getModel(item.currentModelId).name} · {taskLabels[lines.find((entry) => entry.id === item.lineId)?.task ?? "chat"]}</span></div><div><strong>{money(item.stages.baseline)}</strong><span>Current / month</span></div><div><strong>{money(item.stages.afterCommitted)}</strong><span>Optimised / month</span></div><div><strong className="saving-amount">{money(item.totalSavings)}</strong><span>Potential savings</span></div></article>)}
+            </section>
+          </>}
         </section>}
 
         <footer className="footer-note"><span>meterline / COST INTELLIGENCE</span><span>Estimates use published list pricing and user-provided workload assumptions. Not a provider invoice or guaranteed saving.</span></footer>
