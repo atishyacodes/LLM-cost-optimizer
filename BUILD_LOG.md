@@ -13,6 +13,17 @@
 
 **Learned:** Cost optimisation cannot be separated from model quality. An unbenchmarked model should never be treated as a verified replacement. Also learned the importance of separating pricing assumptions from actual provider pricing and making optimisation calculations transparent.
 
+## Day 3 — 2026-12-23
+
+**Hours worked:** 2
+
+**Shipped today:** Implemented persistent multi-workload management with browser local storage, allowing users to create, configure, edit and retain multiple workloads independently. Added the Results & Savings view with dynamic savings breakdowns. Implemented workload-specific advanced settings for caching, routing overrides and committed discounts. Refactored React state management to resolve CI lint failures. Successfully passed TypeScript, ESLint, all 34 automated tests and the Next.js production build. Manually verified workload persistence and settings across browser refreshes. Pushed the implementation and subsequent lint fix to GitHub.
+
+**Learned:** React state should not be duplicated unnecessarily when it can be derived from the selected workload. Also learned how synchronous state updates inside effects can trigger React Hooks lint errors, and how to handle browser storage hydration without introducing those issues.
+
+**Stuck on:** GitHub Actions flagged multiple `react-hooks/set-state-in-effect` violations in the workspace restoration and autosave logic, along with a missing dependency warning. Refactored the state architecture to derive advanced settings directly from the selected workload and removed unnecessary state-setting effects. Re-ran all local validation checks successfully.
+
+**Tomorrow:** Start building the Build Logs feature, focusing on build history, structured execution logs, build stages, error reporting and execution metrics. Explore integration with GitHub Actions to retrieve actual CI build logs rather than simulated output.
 **Stuck on:** Integrating quality validation initially introduced TypeScript interface mismatches and broke an existing high-savings regression test. Fixed the type definitions and updated the test to use explicit benchmark evidence without weakening the quality gate.
 
 **Tomorrow:** Start designing real workload-specific benchmark datasets, evaluate candidate models, and begin populating the benchmark registry with actual quality measurements.
