@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { calculateWorkload } from "@/lib/engine";
 import type { TaskType, QualityRequirement, WorkloadLine } from "@/lib/engine";
 import { MODELS, getModel } from "@/lib/pricing/models";
@@ -53,96 +54,101 @@ interface SavedWorkspace {
   savedAt: string;
 }
 
+function readSavedWorkspace(): SavedWorkspace | null {
+  if (typeof window === "undefined") return null;
+
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+
+    const saved = JSON.parse(raw) as Partial<SavedWorkspace>;
+
+    if (!Array.isArray(saved.lines)) return null;
+
+    const validLines = saved.lines.filter(
+      (item): item is WorkloadLine =>
+        Boolean(item) &&
+        typeof item.id === "string" &&
+        typeof item.modelId === "string" &&
+        MODELS.some((model) => model.id === item.modelId)
+    );
+
+    if (validLines.length === 0) return null;
+
+    const selectedLineId =
+      typeof saved.selectedLineId === "string" &&
+      validLines.some((item) => item.id === saved.selectedLineId)
+        ? saved.selectedLineId
+        : validLines[0].id;
+
+    return {
+      lines: validLines,
+      selectedLineId,
+      savedAt: typeof saved.savedAt === "string" ? saved.savedAt : "",
+    };
+  } catch {
+    return null;
+  }
+}
+
+const subscribeToHydration = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
+
 export default function Home() {
-  const [lines, setLines] = useState<WorkloadLine[]>([initialLine]);
-  const [workspaceLoaded, setWorkspaceLoaded] = useState(false);
-  const [savedAt, setSavedAt] = useState<string | null>(null);
-  const [settingsForLineId, setSettingsForLineId] = useState<string | null>(null);
-  const [view, setView] = useState<"workspace" | "results">("workspace");
-  const [selectedLineId, setSelectedLineId] = useState(initialLine.id);
-  const line = lines.find((item) => item.id === selectedLineId) ?? lines[0];
-  const [advancedOpen, setAdvancedOpen] = useState(false);
-  const [cacheMode, setCacheMode] = useState<"implicit" | "explicit">("implicit");
-  const [cacheInstances, setCacheInstances] = useState(3);
-  const [retentionHours, setRetentionHours] = useState(6);
-  const [cacheHitRate, setCacheHitRate] = useState(90);
-  const [useObservedCacheRate, setUseObservedCacheRate] = useState(false);
-  const [routingShare, setRoutingShare] = useState(40);
-  const [useRoutingOverride, setUseRoutingOverride] = useState(false);
-  const [committedDiscount, setCommittedDiscount] = useState(0);
-  const [showCommitted, setShowCommitted] = useState(false);
-
-  // Restore the complete workload snapshot once on the client. The storage
-  // read is guarded so private browsing / disabled storage never breaks the app.
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const saved = JSON.parse(raw) as Partial<SavedWorkspace>;
-        if (Array.isArray(saved.lines) && saved.lines.length > 0) {
-          const validLines = saved.lines.filter((item) => item && typeof item.id === "string" &&
-            typeof item.modelId === "string" && MODELS.some((model) => model.id === item.modelId));
-          if (validLines.length > 0) {
-            setLines(validLines);
-            setSelectedLineId(validLines.some((item) => item.id === saved.selectedLineId) ? saved.selectedLineId! : validLines[0].id);
-            setSavedAt(typeof saved.savedAt === "string" ? saved.savedAt : null);
-          }
-        }
-      }
-    } catch {
-      // Ignore malformed or unavailable browser storage and keep the default.
-    } finally {
-      setWorkspaceLoaded(true);
-    }
-  }, []);
-
-  // Restore advanced controls from the selected workload's persisted settings.
-  useEffect(() => {
-    if (!workspaceLoaded) return;
-    const selected = lines.find((item) => item.id === selectedLineId);
-    if (!selected) return;
-    setCacheMode(selected.cacheMode ?? "implicit");
-    setCacheInstances(selected.explicitCache?.instancesPerMonth ?? 3);
-    setRetentionHours(selected.explicitCache?.retentionHours ?? 6);
-    setUseObservedCacheRate(typeof selected.cacheHitRate === "number");
-    setCacheHitRate(Math.round((selected.cacheHitRate ?? 0.9) * 100));
-    setUseRoutingOverride(typeof selected.routableShare === "number");
-    setRoutingShare(Math.round((selected.routableShare ?? 0.4) * 100));
-    setShowCommitted(typeof selected.committedDiscount === "number");
-    setCommittedDiscount(Math.round((selected.committedDiscount ?? 0) * 100));
-    setSettingsForLineId(selectedLineId);
-  }, [workspaceLoaded, selectedLineId]);
-
-  const effectiveLine = useMemo<WorkloadLine>(() => ({
-    ...line,
-    cacheMode,
-    ...(cacheMode === "explicit" ? {
-      explicitCache: { instancesPerMonth: cacheInstances, retentionHours },
-    } : { explicitCache: undefined }),
-    ...(useObservedCacheRate && cacheMode === "implicit" ? { cacheHitRate: cacheHitRate / 100 } : { cacheHitRate: undefined }),
-    ...(useRoutingOverride ? { routableShare: routingShare / 100 } : { routableShare: undefined }),
-    ...(showCommitted ? { committedDiscount: committedDiscount / 100 } : { committedDiscount: undefined }),
-  }), [line, cacheMode, cacheInstances, retentionHours, cacheHitRate, useObservedCacheRate, routingShare, useRoutingOverride, showCommitted, committedDiscount]);
-
-  const effectiveLines = useMemo(
-    () => lines.map((item) => item.id === line.id ? effectiveLine : item),
-    [lines, line.id, effectiveLine],
+  const [initialWorkspace] = useState<SavedWorkspace | null>(
+    () => readSavedWorkspace()
   );
 
-  // Persist effective settings, not just the basic form fields. This includes
-  // explicit cache lifecycle, observed hit rate, routing override and discount.
+  const workspaceLoaded = useSyncExternalStore(
+    subscribeToHydration,
+    getClientSnapshot,
+    getServerSnapshot
+  );
+
+  const [lines, setLines] = useState<WorkloadLine[]>(
+    () => initialWorkspace?.lines ?? [initialLine]
+  );
+  const [view, setView] = useState<"workspace" | "results">("workspace");
+  const [selectedLineId, setSelectedLineId] = useState(
+    () => initialWorkspace?.selectedLineId ?? initialLine.id
+  );
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+
+  const line = lines.find((item) => item.id === selectedLineId) ?? lines[0];
+
+  // Advanced controls are derived from the selected workload so that each
+  // workload owns and persists its own assumptions.
+  const cacheMode = line.cacheMode ?? "implicit";
+  const cacheInstances = line.explicitCache?.instancesPerMonth ?? 3;
+  const retentionHours = line.explicitCache?.retentionHours ?? 6;
+
+  const useObservedCacheRate = typeof line.cacheHitRate === "number";
+  const cacheHitRate = Math.round((line.cacheHitRate ?? 0.9) * 100);
+
+  const useRoutingOverride = typeof line.routableShare === "number";
+  const routingShare = Math.round((line.routableShare ?? 0.4) * 100);
+
+  const showCommitted = typeof line.committedDiscount === "number";
+  const committedDiscount = Math.round((line.committedDiscount ?? 0) * 100);
+
+  const effectiveLines = lines;
+
+  // Persist workload changes without triggering React state updates in an effect.
   useEffect(() => {
-    if (!workspaceLoaded || settingsForLineId !== selectedLineId) return;
+    if (!workspaceLoaded) return;
+
     try {
-      const timestamp = new Date().toISOString();
-      const snapshot: SavedWorkspace = { lines: effectiveLines, selectedLineId, savedAt: timestamp };
+      const snapshot: SavedWorkspace = {
+        lines,
+        selectedLineId,
+        savedAt: new Date().toISOString(),
+      };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
-      setSavedAt(timestamp);
     } catch {
       // Storage may be full or disabled; calculations remain available in memory.
     }
-  }, [workspaceLoaded, effectiveLines, selectedLineId, settingsForLineId]);
-
+  }, [workspaceLoaded, lines, selectedLineId]);
 
   const calculation = useMemo(() => {
     try {
@@ -192,6 +198,16 @@ export default function Home() {
     setSelectedLineId(remaining[0].id);
   }
 
+  if (!workspaceLoaded) {
+    return (
+      <main className="app-shell">
+        <section className="page-wrap" aria-live="polite">
+          <p className="subtitle">Restoring workspace…</p>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="app-shell">
       <header className="topbar">
@@ -202,7 +218,7 @@ export default function Home() {
         </a>
         <div className="topbar-right">
           <span className="live-dot" /> Local estimate
-          <span className="save-status" aria-live="polite">{workspaceLoaded ? (savedAt ? "Saved in this browser" : "Not saved") : "Restoring…"}</span>
+          <span className="save-status" aria-live="polite">{workspaceLoaded ? "Auto-save enabled" : "Restoring…"}</span>
           <span className="avatar">A</span>
         </div>
       </header>
@@ -339,26 +355,26 @@ export default function Home() {
             {advancedOpen && <div className="advanced-content">
               <div className="field-group">
                 <label htmlFor="cache-mode">Cache strategy</label>
-                <select id="cache-mode" value={cacheMode} onChange={(event) => setCacheMode(event.target.value as "implicit" | "explicit")}>
+                <select id="cache-mode" value={cacheMode} onChange={(event) => update("cacheMode", event.target.value as "implicit" | "explicit")}>
                   <option value="implicit">Implicit / probabilistic caching</option>
                   <option value="explicit">Explicit cache objects</option>
                 </select>
                 <div className="field-hint">Choose explicit only when your provider and model support managed cache objects.</div>
               </div>
               {cacheMode === "implicit" ? <div className="assumption-box">
-                <label className="check-label"><input type="checkbox" checked={useObservedCacheRate} onChange={(event) => setUseObservedCacheRate(event.target.checked)} /> I have an observed cache-hit rate</label>
-                {useObservedCacheRate ? <div className="field-group compact-field"><div className="label-line"><label htmlFor="cache-hit">Observed cache-hit rate</label><span className="range-value">{cacheHitRate}%</span></div><input id="cache-hit" className="range-input" type="range" min="0" max="100" value={cacheHitRate} onChange={(event) => setCacheHitRate(Number(event.target.value))} /></div> : <p>Uses a 90% scenario assumption. Replace it with provider cache telemetry for a measured estimate.</p>}
+                <label className="check-label"><input type="checkbox" checked={useObservedCacheRate} onChange={(event) => update("cacheHitRate", event.target.checked ? 0.9 : undefined)} /> I have an observed cache-hit rate</label>
+                {useObservedCacheRate ? <div className="field-group compact-field"><div className="label-line"><label htmlFor="cache-hit">Observed cache-hit rate</label><span className="range-value">{cacheHitRate}%</span></div><input id="cache-hit" className="range-input" type="range" min="0" max="100" value={cacheHitRate} onChange={(event) => update("cacheHitRate", Number(event.target.value) / 100)} /></div> : <p>Uses a 90% scenario assumption. Replace it with provider cache telemetry for a measured estimate.</p>}
               </div> : <div className="field-row">
-                <div className="field-group"><label htmlFor="cache-instances">Cache objects / month</label><input id="cache-instances" type="number" min="0" value={cacheInstances} onChange={(event) => setCacheInstances(Number(event.target.value))} /></div>
-                <div className="field-group"><label htmlFor="retention">Avg. retention (hours)</label><input id="retention" type="number" min="0" value={retentionHours} onChange={(event) => setRetentionHours(Number(event.target.value))} /></div>
+                <div className="field-group"><label htmlFor="cache-instances">Cache objects / month</label><input id="cache-instances" type="number" min="0" value={cacheInstances} onChange={(event) => update("explicitCache", { instancesPerMonth: Number(event.target.value), retentionHours })} /></div>
+                <div className="field-group"><label htmlFor="retention">Avg. retention (hours)</label><input id="retention" type="number" min="0" value={retentionHours} onChange={(event) => update("explicitCache", { instancesPerMonth: cacheInstances, retentionHours: Number(event.target.value) })} /></div>
               </div>}
               <div className="assumption-box">
-                <label className="check-label"><input type="checkbox" checked={useRoutingOverride} onChange={(event) => setUseRoutingOverride(event.target.checked)} /> Override routable request share</label>
-                {useRoutingOverride ? <div className="field-group compact-field"><div className="label-line"><label htmlFor="routing">Requests safe to route to a smaller model</label><span className="range-value">{routingShare}%</span></div><input id="routing" className="range-input" type="range" min="0" max="100" value={routingShare} onChange={(event) => setRoutingShare(Number(event.target.value))} /></div> : <p>Uses a task-based scenario default. Validate with evaluations before deployment.</p>}
+                <label className="check-label"><input type="checkbox" checked={useRoutingOverride} onChange={(event) => update("routableShare", event.target.checked ? 0.4 : undefined)} /> Override routable request share</label>
+                {useRoutingOverride ? <div className="field-group compact-field"><div className="label-line"><label htmlFor="routing">Requests safe to route to a smaller model</label><span className="range-value">{routingShare}%</span></div><input id="routing" className="range-input" type="range" min="0" max="100" value={routingShare} onChange={(event) => update("routableShare", Number(event.target.value) / 100)} /></div> : <p>Uses a task-based scenario default. Validate with evaluations before deployment.</p>}
               </div>
               <div className="assumption-box">
-                <label className="check-label"><input type="checkbox" checked={showCommitted} onChange={(event) => setShowCommitted(event.target.checked)} /> Include a negotiated Meterline discount</label>
-                {showCommitted ? <div className="field-group compact-field"><div className="label-line"><label htmlFor="commitment">Contracted discount</label><span className="range-value">{committedDiscount}%</span></div><input id="commitment" className="range-input" type="range" min="0" max="50" value={committedDiscount} onChange={(event) => setCommittedDiscount(Number(event.target.value))} /></div> : <p>No committed-capacity discount is assumed unless you enable it.</p>}
+                <label className="check-label"><input type="checkbox" checked={showCommitted} onChange={(event) => update("committedDiscount", event.target.checked ? 0 : undefined)} /> Include a negotiated Meterline discount</label>
+                {showCommitted ? <div className="field-group compact-field"><div className="label-line"><label htmlFor="commitment">Contracted discount</label><span className="range-value">{committedDiscount}%</span></div><input id="commitment" className="range-input" type="range" min="0" max="50" value={committedDiscount} onChange={(event) => update("committedDiscount", Number(event.target.value) / 100)} /></div> : <p>No committed-capacity discount is assumed unless you enable it.</p>}
               </div>
             </div>}
           </section>
