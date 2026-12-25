@@ -1,6 +1,6 @@
 "use client";
 
-
+import LeadCaptureForm from "./LeadCaptureForm";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { calculateWorkload } from "@/lib/engine";
 import type { TaskType, QualityRequirement, WorkloadLine } from "@/lib/engine";
@@ -34,6 +34,13 @@ const initialLine: WorkloadLine = {
   batchableShare: 0.15,
 };
 
+function makeReportId(): string {
+  // 12 chars from time + random, URL-safe. Stable per saved workspace.
+  const rand = Math.random().toString(36).slice(2, 8);
+  const stamp = Date.now().toString(36).slice(-6);
+  return `${stamp}${rand}`;
+}
+
 function money(value: number): string {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -52,6 +59,7 @@ interface SavedWorkspace {
   lines: WorkloadLine[];
   selectedLineId: string;
   savedAt: string;
+  reportId: string;
 }
 
 function readSavedWorkspace(): SavedWorkspace | null {
@@ -85,6 +93,10 @@ function readSavedWorkspace(): SavedWorkspace | null {
       lines: validLines,
       selectedLineId,
       savedAt: typeof saved.savedAt === "string" ? saved.savedAt : "",
+      reportId:
+        typeof saved.reportId === "string" && saved.reportId.length >= 8
+          ? saved.reportId
+          : makeReportId(),
     };
   } catch {
     return null;
@@ -114,7 +126,9 @@ export default function Home() {
     () => initialWorkspace?.selectedLineId ?? initialLine.id
   );
   const [advancedOpen, setAdvancedOpen] = useState(false);
-
+  const [reportId] = useState<string>(
+    () => initialWorkspace?.reportId ?? makeReportId()
+  );
   const line = lines.find((item) => item.id === selectedLineId) ?? lines[0];
 
   // Advanced controls are derived from the selected workload so that each
@@ -139,16 +153,17 @@ export default function Home() {
     if (!workspaceLoaded) return;
 
     try {
-      const snapshot: SavedWorkspace = {
+       const snapshot: SavedWorkspace = {
         lines,
         selectedLineId,
         savedAt: new Date().toISOString(),
+        reportId,
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
     } catch {
       // Storage may be full or disabled; calculations remain available in memory.
     }
-  }, [workspaceLoaded, lines, selectedLineId]);
+  }, [workspaceLoaded, reportId,lines, selectedLineId]);
 
   const calculation = useMemo(() => {
     try {
@@ -466,6 +481,11 @@ export default function Home() {
             </section>
             <section className="panel workload-results-panel"><div className="panel-heading"><div><div className="eyebrow">WORKLOAD DETAIL</div><h2>Per-workload results</h2></div><span className="muted">{result.lines.length} workloads</span></div>
               {result.lines.map((item, index) => <article className="workload-result-row" key={item.lineId}><div><strong>Workload {index + 1}</strong><span>{getModel(item.currentModelId).name} · {taskLabels[lines.find((entry) => entry.id === item.lineId)?.task ?? "chat"]}</span></div><div><strong>{money(item.stages.baseline)}</strong><span>Current / month</span></div><div><strong>{money(item.stages.afterCommitted)}</strong><span>Optimised / month</span></div><div><strong className="saving-amount">{money(item.totalSavings)}</strong><span>Potential savings</span></div></article>)}
+            <LeadCaptureForm
+              reportId={reportId}
+              monthlySavings={result.monthlySavings}
+              lines={lines}
+            />
             </section>
           </>}
         </section>}
