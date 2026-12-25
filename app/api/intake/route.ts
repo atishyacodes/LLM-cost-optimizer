@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { buildIntakeSystemPrompt } from "@/lib/intake/prompt";
 import { parseIntake } from "@/lib/intake/parse";
 
-export const runtime = "nodejs";
 export const maxDuration = 30;
 
 const MAX_INPUT_CHARS = 4_000;
