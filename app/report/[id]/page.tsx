@@ -4,6 +4,8 @@ import { getPublicReport } from "@/lib/leads/store";
 import { calculateWorkload } from "@/lib/engine";
 import { getModel } from "@/lib/pricing/models";
 
+export const instant = false;
+
 function money(v: number) {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
