@@ -2,10 +2,21 @@ import { createClient } from "@supabase/supabase-js";
 import type { WorkloadLine } from "../engine/types";
 
 function createServiceClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) throw new Error("Supabase environment variables are not configured.");
-  return createClient(url, key, {
+  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+
+  if (!rawUrl || !key) {
+    throw new Error("Supabase environment variables are not configured.");
+  }
+
+  const parsed = new URL(rawUrl);
+  if (parsed.pathname !== "/" && parsed.pathname !== "") {
+    throw new Error(
+      `NEXT_PUBLIC_SUPABASE_URL must be the Project URL only (got path "${parsed.pathname}")`
+    );
+  }
+
+  return createClient(`${parsed.origin}`, key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
