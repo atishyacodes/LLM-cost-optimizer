@@ -2,7 +2,7 @@
 
 ## Conversation 1 — Fellow Engineer at EY (Enterprise LLM Integration)
 
-- **Role:** Engineer working on LLM API integrations
+- **Role:** Engineer working on multiple projects
 - **Company stage:** Enterprise / Big 4 (EY)
 - **Approximate monthly LLM spend:** ~$1,600/month (≈100,000 OpenAI requests/month: ~$750 on Mini 3.0, ~$750 on Neon 4.0, ~$100 on Sonnet 5.6)
 - **Date:** 2026-12-26
