@@ -49,9 +49,18 @@ export default function LeadCaptureForm({
         }),
       });
 
-      const json = (await res.json()) as { ok?: boolean };
+      const json = (await res.json()) as {
+        ok?: boolean;
+        reason?: string;
+        detail?: string;
+      };
+
       if (!res.ok || !json.ok) {
-        setErrorMsg("Could not save your report right now. Please try again.");
+        setErrorMsg(
+          `Could not save (${json.reason ?? res.status}${
+            json.detail ? `: ${json.detail}` : ""
+          })`
+        );
         setStatus("error");
         return;
       }
