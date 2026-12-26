@@ -21,7 +21,7 @@ export async function sendReportEmail(to: string, reportId: string) {
       sender: {
         name: "Meterline",
         // MUST match the verified sender email in Brevo -> Settings -> Senders
-        email: "atishyacodes@gmail.com",
+        email: "atishyanarrates@gmail.com",
       },
       to: [{ email: to }],
       subject: "Your LLM Cost Optimization Report",
