@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { saveLead } from "@/lib/leads/store";
 import { sendReportEmail } from "@/lib/email/send-report";
+import { WorkloadLine } from "@/lib/engine/types";
 
 export const maxDuration = 30;
 
@@ -58,10 +59,17 @@ export async function POST(req: Request) {
       role: parsed.data.role,
       spendBand: parsed.data.spendBand,
       reportId: parsed.data.reportId,
-      lines: parsed.data.lines as never,
+      lines: parsed.data.lines as WorkloadLine[],
     });
-  } catch {
-    return NextResponse.json({ ok: false, reason: "storage_error" }, { status: 500 });
+  } catch (err) {
+    return NextResponse.json(
+      {
+        ok: false,
+        reason: "storage_error",
+        detail: err instanceof Error ? err.message : "Unknown storage error",
+      },
+      { status: 500 }
+    );
   }
 
   try {
