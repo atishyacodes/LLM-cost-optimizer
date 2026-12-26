@@ -12,11 +12,11 @@ function createServiceClient() {
   const parsed = new URL(rawUrl);
   if (parsed.pathname !== "/" && parsed.pathname !== "") {
     throw new Error(
-      `NEXT_PUBLIC_SUPABASE_URL must be the Project URL only (got path "${parsed.pathname}")`
+      `NEXT_PUBLIC_SUPABASE_URL must be the Project URL only (got path "${parsed.pathname}").`
     );
   }
 
-  return createClient(`${parsed.origin}`, key, {
+  return createClient(parsed.origin, key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
@@ -44,6 +44,7 @@ export async function saveLead(input: LeadInput) {
     role: input.role ?? null,
     spend_band: input.spendBand ?? null,
     report_id: input.reportId,
+    lines: input.lines,
   });
   if (error) throw new Error(`saveLead failed: ${error.message}`);
 }
@@ -52,15 +53,16 @@ export async function getPublicReport(reportId: string): Promise<PublicReport | 
   const supabase = createServiceClient();
   const { data, error } = await supabase
     .from("leads")
-    .select("report_id, created_at")
+    .select("report_id, created_at, lines")
     .eq("report_id", reportId)
     .limit(1)
     .maybeSingle();
 
   if (error || !data) return null;
+
   return {
-    reportId: data.report_id,
-    lines: [], // Public report reads directly from serialized workload lines when generated
-    createdAt: data.created_at,
+    reportId: data.report_id as string,
+    lines: Array.isArray(data.lines) ? (data.lines as WorkloadLine[]) : [],
+    createdAt: data.created_at as string,
   };
 }
