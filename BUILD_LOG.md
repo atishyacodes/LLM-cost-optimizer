@@ -27,3 +27,15 @@
 **Stuck on:** Integrating quality validation initially introduced TypeScript interface mismatches and broke an existing high-savings regression test. Fixed the type definitions and updated the test to use explicit benchmark evidence without weakening the quality gate.
 
 **Tomorrow:** Start designing real workload-specific benchmark datasets, evaluate candidate models, and begin populating the benchmark registry with actual quality measurements.
+
+## Day 4 — 2026-12-25
+
+**Hours worked:** 5
+
+**Shipped today:** Built the plain-English LLM intake feature end to end: `/api/intake` route calling the model with JSON mode, Zod schema validation, unknown-model guard against the pricing registry, `inferred`-field flags, manual fallback on every failure path, per-IP rate limiting and a $5/day spend cap. Added 6 intake validation tests (bringing the suite to 40 tests). Built lead capture with Supabase storage (`leads` table, RLS + `service_role` grants, `lines` jsonb persistence), Resend transactional report email, public `/report/[id]` page with PII stripped, and dynamic Open Graph image. Fixed Next.js 16 Cache Components issues (`Math.random()` deferred to a client `useState`/`useEffect`, report route marked dynamic) so `next build` and Vercel deployments pass.
+
+**Learned:** Next.js 16 Cache Components blocks `Math.random()` during prerender in client components unless deferred to a browser-only path, and dynamic routes reading `params` need explicit dynamic handling. On Supabase, `service_role` bypasses RLS but still needs explicit Postgres `GRANT INSERT/SELECT`, and `NEXT_PUBLIC_SUPABASE_URL` must be the bare Project URL without `/rest/v1` or the client double-appends the path.
+
+**Stuck on:** Debugging the live Supabase insert path: first the `lines jsonb` column was missing, then `SUPABASE_SERVICE_ROLE_KEY` held the `sb_publishable_` key instead of `sb_secret_`, then `NEXT_PUBLIC_SUPABASE_URL` had `/rest/v1` appended. Added a URL-origin guard and surfaced real API error details in the form to isolate each failure.
+
+**Tomorrow:** Finish README, ARCHITECTURE, TESTS, RETRO, DEVLOG, entrepreneurial docs, Lighthouse accessibility/performance fixes, screenshots and demo video.
